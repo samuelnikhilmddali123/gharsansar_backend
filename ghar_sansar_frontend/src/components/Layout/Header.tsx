@@ -885,7 +885,7 @@ const Header: React.FC = () => {
               {/* Drawer Footer with safe bottom padding for floating chat */}
               <div className="p-4 border-t border-[#E8E2D8] bg-[#F6F1E8] space-y-2.5 pb-24 sm:pb-6 mt-6">
                 <a
-                  href="https://wa.me/919492664870"
+                  href="https://wa.me/917702835980"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full py-2.5 px-3 bg-[#25D366] hover:bg-[#1EBE5D] text-white rounded-lg text-xs font-medium flex items-center justify-center gap-2 shadow-2xs transition-colors"

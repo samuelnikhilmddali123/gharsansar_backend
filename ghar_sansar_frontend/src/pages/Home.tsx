@@ -758,7 +758,7 @@ const Home: React.FC = () => {
 
     toast.success("Thank you! Connecting you to WhatsApp...");
     const waText = `Hello Ghar Sansar, I would like to book a free interior consultation.%0A*Name:* ${encodeURIComponent(consultForm.name)}%0A*Phone:* ${encodeURIComponent(consultForm.phone)}%0A*City:* ${encodeURIComponent(consultForm.city)}%0A*Service:* ${encodeURIComponent(consultForm.service)}`;
-    window.open(`https://wa.me/919492664870?text=${waText}`, "_blank");
+    window.open(`https://wa.me/917702835980?text=${waText}`, "_blank");
     setConsultModalOpen(false);
 
     setConsultForm({
@@ -1559,7 +1559,7 @@ const Home: React.FC = () => {
                 {/* 2. Secondary Symmetric 50/50 Grid on Mobile / Inline on Desktop */}
                 <div className="grid grid-cols-2 gap-2.5 w-full sm:w-auto sm:flex sm:items-center sm:gap-3">
                   <a
-                    href="https://wa.me/919492664870?text=Hello%20Ghar%20Sansar!%20I%20would%20like%20to%20consult%20about%20interior%20services."
+                    href="https://wa.me/917702835980?text=Hello%20Ghar%20Sansar!%20I%20would%20like%20to%20consult%20about%20interior%20services."
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-3 sm:px-4 rounded-full text-xs font-medium text-white bg-[#25D366] hover:bg-[#20ba5a] shadow-xs transition-colors cursor-pointer"

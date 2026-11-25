@@ -477,7 +477,7 @@ I would like to inquire about the following Interior Design:
 
 Looking forward to your response!`;
 
-    const phone = "918121135980";
+    const phone = "917702835980";
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
     window.open(url, "_blank");
     setEnquirySuccess(true);
@@ -1105,12 +1105,12 @@ Looking forward to your response!`;
                 {/* 3 Contact Columns */}
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <a
-                    href="tel:+918121135980"
+                    href="tel:+917702835980"
                     className="group flex flex-col items-center p-2 rounded-xl hover:bg-white hover:text-[#7D3219] transition-colors"
                   >
                     <Phone size={16} className="text-[#7D3219] mb-1.5" />
                     <span className="text-[11px] sm:text-xs font-medium text-gray-900 group-hover:text-[#7D3219] truncate w-full">
-                      +91 81211 35980
+                      +91 77028 35980
                     </span>
                     <span className="text-[10px] text-gray-500 font-medium">Call Now</span>
                   </a>

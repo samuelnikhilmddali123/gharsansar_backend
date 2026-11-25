@@ -5,7 +5,7 @@ const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
 const multer = require("multer");
-const { initDatabase, readData, writeData } = require("./db");
+const { initDatabase, readData, writeData, isDbConnected } = require("./db");
 
 // Persistent Ecommerce Models & Routes (MongoDB Atlas)
 const User = require("./models/User");
@@ -94,7 +94,12 @@ app.get(["/", "/api", "/api/"], (req, res) => {
 });
 
 app.get("/api/health", (req, res) => {
-  res.json({ status: "healthy", uptime: process.uptime() });
+  const isMongoReady = typeof isDbConnected === "function" ? isDbConnected() : false;
+  res.json({
+    status: "healthy",
+    uptime: process.uptime(),
+    mongodb: isMongoReady ? "connected" : "connecting"
+  });
 });
 
 // --- PERSISTENT ECOMMERCE ROUTERS (MongoDB Atlas) ---
@@ -2340,9 +2345,9 @@ app.post(["/api/orders", "/orders"], (req, res) => {
       tax: calculatedTax,
       total: grandTotal,
       status: "processing",
-      paymentStatus: paymentStatus || "paid",
-      paymentId: paymentId || `pay_sim_${Date.now().toString().slice(-6)}`,
-      paymentMethod: paymentMethod || "razorpay_dummy",
+      paymentStatus: paymentStatus || "unpaid",
+      paymentId: paymentId || `wa_${Date.now().toString().slice(-6)}`,
+      paymentMethod: paymentMethod || "whatsapp_qr",
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
@@ -2435,7 +2440,7 @@ app.post(["/api/orders", "/orders"], (req, res) => {
     }
 
     // 2. Admin notification
-    const adminPhone = process.env.ADMIN_MOBILE_NUMBER || "+919999999999";
+    const adminPhone = process.env.ADMIN_MOBILE_NUMBER || "+917702835980";
     const adminMessage = `🔔 New Order Received! Order No: ${orderNumber}, Customer: ${customer?.firstName || "Guest"} ${customer?.lastName || ""}, Total: ₹${grandTotal.toFixed(2)}. Manage orders at https://www.gharsansar.store/admin/orders-admin`;
     sendMobileNotification(adminPhone, adminMessage, {
       customerName: `${customer?.firstName || "Guest"} ${customer?.lastName || ""}`.trim(),
@@ -2474,29 +2479,49 @@ app.patch("/api/orders/:id/shipped", (req, res) => {
   }
 });
 
-// Orders: Update status
-app.patch("/api/orders/:id/status", (req, res) => {
+// Orders: Update status or payment status
+app.patch(["/api/orders/:id/status", "/api/orders/:id/payment-status", "/api/orders/:id/payment"], (req, res) => {
   try {
     const { id } = req.params;
-    const { status } = req.body;
-    if (!status) return res.status(400).json({ error: "Status is required" });
-    const orders = readJsonFile(ORDERS_FILE, []);
-    const idx = orders.findIndex(o => o.id === id);
-    if (idx === -1) return res.status(404).json({ error: "Order not found" });
-    
-    const normalizedStatus = status.toLowerCase();
-    orders[idx].status = normalizedStatus;
-    orders[idx].shipped = normalizedStatus === "shipped";
-    if (normalizedStatus === "shipped" && !orders[idx].shippedAt) {
-      orders[idx].shippedAt = new Date().toISOString();
+    const { status, paymentStatus } = req.body;
+    if (!status && !paymentStatus) {
+      return res.status(400).json({ error: "status or paymentStatus is required", success: false });
     }
+
+    const orders = readJsonFile(ORDERS_FILE, []);
+    const idx = orders.findIndex(o => o.id === id || o.orderNumber === id);
+    if (idx === -1) return res.status(404).json({ error: "Order not found", success: false });
+    
+    if (status) {
+      const normalizedStatus = status.toLowerCase();
+      orders[idx].status = normalizedStatus;
+      orders[idx].shipped = normalizedStatus === "shipped";
+      if (normalizedStatus === "shipped" && !orders[idx].shippedAt) {
+        orders[idx].shippedAt = new Date().toISOString();
+      }
+    }
+
+    if (paymentStatus) {
+      orders[idx].paymentStatus = paymentStatus.toLowerCase();
+    }
+
     orders[idx].updatedAt = new Date().toISOString();
     fs.writeFileSync(ORDERS_FILE, JSON.stringify(orders, null, 2));
-    console.log(`\n📦 Order ${id} status updated to ${normalizedStatus}`);
+
+    // Also update in MongoDB Atlas if connected
+    try {
+      const OrderModel = require("./models/Order");
+      const updateSet = { updatedAt: new Date() };
+      if (status) updateSet.status = status.toLowerCase();
+      if (paymentStatus) updateSet.paymentStatus = paymentStatus.toLowerCase();
+      OrderModel.findOneAndUpdate({ $or: [{ id }, { orderNumber: id }] }, { $set: updateSet }).exec();
+    } catch (e) {}
+
+    console.log(`\n📦 Order ${id} updated: status=${orders[idx].status}, paymentStatus=${orders[idx].paymentStatus}`);
     res.json({ success: true, order: orders[idx] });
   } catch (error) {
     console.error("Status update error:", error);
-    res.status(500).json({ error: "Failed to update status" });
+    res.status(500).json({ error: "Failed to update status", success: false });
   }
 });
 
@@ -4032,11 +4057,6 @@ app.delete("/api/reviews/:productId/:reviewId?", (req, res) => {
 // Test auto pull endpoint
 app.get("/api/test-pull", (req, res) => {
   res.json({ status: "success", message: "Auto-pull is working perfectly!", timestamp: new Date().toISOString() });
-});
-
-// Health check endpoint
-app.get("/api/health", (req, res) => {
-  res.json({ status: "healthy", port: PORT });
 });
 
 // Launch HTTP server immediately so port 5001 is listening within milliseconds

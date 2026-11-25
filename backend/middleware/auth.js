@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const { readData } = require("../db");
 const path = require("path");
@@ -40,9 +41,11 @@ async function findUserByIdentifier(identifier) {
     // If it's the admin identifier or email
     if (cleanEmail === "gharsansarshop@gmail.com" || cleanEmail === "gharsansarwebsite@gmail.com" || cleanId === "admin_01") {
       let admin = null;
-      try {
-        admin = await User.findOne({ email: cleanEmail.includes("@") ? cleanEmail : "gharsansarshop@gmail.com" });
-      } catch (e) {}
+      if (mongoose.connection.readyState === 1) {
+        try {
+          admin = await User.findOne({ email: cleanEmail.includes("@") ? cleanEmail : "gharsansarshop@gmail.com" });
+        } catch (e) {}
+      }
 
       if (!admin) {
         return {
@@ -59,23 +62,29 @@ async function findUserByIdentifier(identifier) {
       return admin;
     }
 
-    // 1. If it's an email address, lookup by email (highest priority & guaranteed uniqueness)
-    if (cleanEmail.includes("@")) {
-      const user = await User.findOne({ email: cleanEmail });
-      if (user) return user;
-    }
+    if (mongoose.connection.readyState === 1) {
+      try {
+        // 1. If it's an email address, lookup by email (highest priority & guaranteed uniqueness)
+        if (cleanEmail.includes("@")) {
+          const user = await User.findOne({ email: cleanEmail });
+          if (user) return user;
+        }
 
-    // 2. If it's a 24-character hexadecimal MongoDB ObjectId
-    if (/^[0-9a-fA-F]{24}$/.test(cleanId)) {
-      const user = await User.findById(cleanId);
-      if (user) return user;
-    }
+        // 2. If it's a 24-character hexadecimal MongoDB ObjectId
+        if (/^[0-9a-fA-F]{24}$/.test(cleanId)) {
+          const user = await User.findById(cleanId);
+          if (user) return user;
+        }
 
-    // 3. Lookup by numeric id ONLY if the identifier is strictly numeric digits
-    if (/^\d+$/.test(cleanId)) {
-      const numId = parseInt(cleanId, 10);
-      const user = await User.findOne({ id: numId });
-      if (user) return user;
+        // 3. Lookup by numeric id ONLY if the identifier is strictly numeric digits
+        if (/^\d+$/.test(cleanId)) {
+          const numId = parseInt(cleanId, 10);
+          const user = await User.findOne({ id: numId });
+          if (user) return user;
+        }
+      } catch (err) {
+        // Continue to fallback
+      }
     }
   } catch (err) {
     // Continue to fallback

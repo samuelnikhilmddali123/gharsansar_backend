@@ -869,7 +869,7 @@ const ProductDetail: React.FC = () => {
                   </button>
                   <span className="text-stone-300">·</span>
                   <a
-                    href="tel:+919492664870"
+                    href="tel:+917702835980"
                     className="inline-flex items-center gap-1.5 text-stone-600 hover:text-stone-900 transition cursor-pointer"
                   >
                     <Phone size={12} />

@@ -206,8 +206,8 @@ export const PrivacyPolicy: React.FC<PrivacyPolicyProps> = ({ initialTab = "priv
                         +91 9701990090
                       </a>{" "}
                       /{" "}
-                      <a href="https://wa.me/919492664870" target="_blank" rel="noopener noreferrer" className="text-[#C86B4C] hover:underline">
-                        +91 9492664870
+                      <a href="https://wa.me/917702835980" target="_blank" rel="noopener noreferrer" className="text-[#C86B4C] hover:underline">
+                        +91 7702835980
                       </a>
                     </p>
                   </div>

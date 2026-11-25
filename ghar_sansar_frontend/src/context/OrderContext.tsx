@@ -15,7 +15,10 @@ export interface OrderItem {
   name: string;
   price: number;
   quantity: number;
-  image: string;
+  image?: string;
+  selectedSize?: string;
+  selectedColor?: string;
+  isReturnGift?: boolean;
 }
 
 export interface CustomerInfo {
@@ -41,7 +44,7 @@ export interface Order {
   discount: number;
   total: number;
   status: OrderStatus;
-  paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded';
+  paymentStatus: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded';
   paymentMethod: string;
   paymentId?: string;
   trackingNumber?: string;
@@ -55,6 +58,7 @@ interface OrderContextType {
   loading: boolean;
   createOrder: (orderData: Partial<Order>) => Promise<Order | null>;
   updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
+  updatePaymentStatus: (orderId: string, paymentStatus: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded') => Promise<void>;
   getOrderById: (orderId: string) => Order | undefined;
   getUserOrders: (email: string) => Order[];
   fetchUserOrders: () => Promise<void>;
@@ -161,9 +165,9 @@ export const OrderProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         shipping: orderData.shipping || 0,
         tax: orderData.tax || 0,
         total: orderData.total || 0,
-        paymentStatus: orderData.paymentStatus || 'paid',
+        paymentStatus: orderData.paymentStatus || 'unpaid',
         paymentId: orderData.paymentId || '',
-        paymentMethod: orderData.paymentMethod || 'razorpay'
+        paymentMethod: orderData.paymentMethod || 'whatsapp'
       };
 
       const res = await axios.post(`${BACKEND_URL}/v1/orders`, payload, {
@@ -187,7 +191,6 @@ export const OrderProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const updateOrderStatus = async (orderId: string, status: OrderStatus) => {
     setLoading(true);
     try {
-      // In a real app we'd put this to backend, locally faked for now on state
       setOrders(prev => 
         prev.map(order => 
           order.id === orderId 
@@ -199,6 +202,23 @@ export const OrderProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       console.error('Order update error:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const updatePaymentStatus = async (orderId: string, paymentStatus: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded') => {
+    try {
+      await axios.patch(`${BACKEND_URL}/v1/orders/${orderId}/status`, { paymentStatus }, {
+        headers: getAuthHeaders()
+      });
+      setOrders(prev =>
+        prev.map(order =>
+          order.id === orderId
+            ? { ...order, paymentStatus, updatedAt: new Date().toISOString() }
+            : order
+        )
+      );
+    } catch (error) {
+      console.error('Payment status update error:', error);
     }
   };
 
@@ -216,6 +236,7 @@ export const OrderProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       loading, 
       createOrder, 
       updateOrderStatus, 
+      updatePaymentStatus,
       getOrderById,
       getUserOrders,
       fetchUserOrders

@@ -242,7 +242,7 @@ const Checkout: React.FC = () => {
         tax: tax,
         total: grandTotal,
         status: 'confirmed',
-        paymentStatus: 'pending',
+        paymentStatus: 'unpaid',
         paymentId: `wa_${Date.now()}`,
         paymentMethod: 'whatsapp',
         notes: formData.notes

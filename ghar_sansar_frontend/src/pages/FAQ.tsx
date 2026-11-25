@@ -177,7 +177,7 @@ const FAQ_DATA: FAQItem[] = [
     categoryLabel: "Products & Pricing",
     question: "Can I purchase products in bulk for commercial projects or return gifts?",
     answer:
-      "Yes, we specialize in bulk orders! Whether you are an interior contractor, architect, hospitality venue, or planning a wedding/housewarming return gift celebration, we provide tiered bulk pricing. Contact our corporate & bulk sales desk via WhatsApp (+91 9492664870) or phone (+91 9701990090) with your required quantity to receive a personalized quote.",
+      "Yes, we specialize in bulk orders! Whether you are an interior contractor, architect, hospitality venue, or planning a wedding/housewarming return gift celebration, we provide tiered bulk pricing. Contact our corporate & bulk sales desk via WhatsApp (+91 7702835980) or phone (+91 9701990090) with your required quantity to receive a personalized quote.",
     tags: ["bulk", "wholesale", "return gifts", "wedding", "commercial", "quantity"],
   },
   {
@@ -224,7 +224,7 @@ const FAQ_DATA: FAQItem[] = [
     categoryLabel: "Orders & Payments",
     question: "What should I do if my payment was debited but the order was not confirmed?",
     answer:
-      "In rare cases of network timeouts during payment processing, funds deducted by your bank are held by the payment gateway. If this happens, please WhatsApp us at +91 9492664870 with your transaction reference number and bank screenshot. Our team will verify the payment status with the gateway and immediately confirm your order or assist in expediting the automatic bank refund.",
+      "In rare cases of network timeouts during payment processing, funds deducted by your bank are held by the payment gateway. If this happens, please WhatsApp us at +91 7702835980 with your transaction reference number and bank screenshot. Our team will verify the payment status with the gateway and immediately confirm your order or assist in expediting the automatic bank refund.",
     tags: ["payment failure", "money deducted", "failed transaction", "payment issue"],
   },
 
@@ -262,7 +262,7 @@ const FAQ_DATA: FAQItem[] = [
     categoryLabel: "Shipping & Delivery",
     question: "Can I change my delivery address after placing an order?",
     answer:
-      "If your order has not yet been dispatched from our facility, we are happy to update your shipping address. Please immediately message our support team on WhatsApp (+91 9492664870) or call +91 9701990090 with your Order ID and the updated address.",
+      "If your order has not yet been dispatched from our facility, we are happy to update your shipping address. Please immediately message our support team on WhatsApp (+91 7702835980) or call +91 9701990090 with your Order ID and the updated address.",
     tags: ["change address", "edit address", "update shipping", "delivery address"],
   },
 
@@ -311,7 +311,7 @@ const FAQ_DATA: FAQItem[] = [
     categoryLabel: "Customer Support",
     question: "How can I contact Ghar Sansar customer support?",
     answer:
-      "You can connect with our team through multiple direct channels:\n• WhatsApp: +91 9492664870 (Fastest response)\n• Direct Phone: +91 9701990090\n• Official Email: gharsansarvj@gmail.com\n• Flagship Store: D.No. 27-3-68, Governorpet-520002, Vijayawada, Andhra Pradesh\nWe are here to assist with product guidance, order tracking, measurements, and interior styling.",
+      "You can connect with our team through multiple direct channels:\n• WhatsApp: +91 7702835980 (Fastest response)\n• Direct Phone: +91 9701990090\n• Official Email: gharsansarvj@gmail.com\n• Flagship Store: D.No. 27-3-68, Governorpet-520002, Vijayawada, Andhra Pradesh\nWe are here to assist with product guidance, order tracking, measurements, and interior styling.",
     tags: ["contact", "support", "phone", "email", "helpline", "helpdesk"],
   },
   {

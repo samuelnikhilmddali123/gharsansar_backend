@@ -42,11 +42,56 @@ const resolveCollectionName = (filePath) => {
   return COLLECTION_MAP[base] || base.replace(/\.json$/, "");
 };
 
+let isConnecting = false;
+let reconnectTimer = null;
+
+function scheduleReconnect() {
+  if (reconnectTimer) return;
+  reconnectTimer = setInterval(async () => {
+    if (mongoose.connection.readyState !== 1 && !isConnecting) {
+      console.log("[MongoDB Atlas] Retrying connection in background...");
+      try {
+        await initDatabase();
+      } catch (e) {}
+    } else if (mongoose.connection.readyState === 1 && reconnectTimer) {
+      clearInterval(reconnectTimer);
+      reconnectTimer = null;
+    }
+  }, 5000);
+}
+
+// Global mongoose event hooks for automatic resilience
+mongoose.connection.on("disconnected", () => {
+  console.warn("[MongoDB Atlas] Disconnected from MongoDB Atlas. Auto-reconnecting...");
+  scheduleReconnect();
+});
+
+mongoose.connection.on("error", (err) => {
+  console.error("[MongoDB Atlas] Connection event error:", err.message);
+  scheduleReconnect();
+});
+
 async function initDatabase() {
-  console.log("[MongoDB Atlas] Connecting to database...");
-  await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
-  dbInstance = mongoose.connection.getClient().db("gharsansar");
-  console.log("[MongoDB Atlas] Connected to database: gharsansar");
+  if (mongoose.connection.readyState === 1) {
+    return dbInstance;
+  }
+  if (isConnecting) return;
+  isConnecting = true;
+
+  try {
+    console.log("[MongoDB Atlas] Connecting to database...");
+    mongoose.set("bufferCommands", false);
+    await mongoose.connect(MONGODB_URI, {
+      serverSelectionTimeoutMS: 6000,
+      connectTimeoutMS: 6000
+    });
+    dbInstance = mongoose.connection.getClient().db("gharsansar");
+    console.log("[MongoDB Atlas] Connected to database: gharsansar");
+
+    if (reconnectTimer) {
+      clearInterval(reconnectTimer);
+      reconnectTimer = null;
+    }
 
   // Pre-load all collections into cache
   const collections = await dbInstance.listCollections().toArray();
@@ -172,6 +217,13 @@ async function initDatabase() {
 
   console.log(`[MongoDB Atlas] Cached ${Object.keys(atlasCache).length} collections in memory from Atlas`);
   return dbInstance;
+} catch (err) {
+  console.warn("[MongoDB Atlas] Connection attempt failed:", err.message);
+  scheduleReconnect();
+  throw err;
+} finally {
+  isConnecting = false;
+}
 }
 
 function readData(filePath, defaultData = []) {
@@ -283,5 +335,6 @@ module.exports = {
   readData,
   writeData,
   getDatabase,
+  isDbConnected: () => mongoose.connection.readyState === 1,
   atlasCache
 };

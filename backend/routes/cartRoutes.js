@@ -1,7 +1,12 @@
 const express = require("express");
 const router = express.Router();
+const mongoose = require("mongoose");
 const Cart = require("../models/Cart");
 const { authenticate } = require("../middleware/auth");
+const { readData, writeData } = require("../db");
+const path = require("path");
+
+const CARTS_FILE = path.join(__dirname, "..", "carts.json");
 
 /**
  * Helper to get or create cart for authenticated user
@@ -10,27 +15,70 @@ async function getOrCreateCart(req) {
   const user = req.user;
   const canonicalId = req.userId;
 
-  // Search by possible userId formats (string _id, numeric id, or email)
-  const queryConditions = [{ userId: canonicalId }];
-  if (user && user.id) queryConditions.push({ userId: String(user.id) });
-  if (user && user.email) queryConditions.push({ userId: user.email.toLowerCase() });
-  if (user && user._id) queryConditions.push({ userId: user._id.toString() });
+  if (mongoose.connection.readyState === 1) {
+    try {
+      // Search by possible userId formats (string _id, numeric id, or email)
+      const queryConditions = [{ userId: canonicalId }];
+      if (user && user.id) queryConditions.push({ userId: String(user.id) });
+      if (user && user.email) queryConditions.push({ userId: user.email.toLowerCase() });
+      if (user && user._id) queryConditions.push({ userId: user._id.toString() });
 
-  let cart = await Cart.findOne({ $or: queryConditions });
+      let cart = await Cart.findOne({ $or: queryConditions });
 
-  if (!cart) {
-    cart = new Cart({
-      userId: canonicalId,
-      items: []
-    });
-    await cart.save();
-  } else if (cart.userId !== canonicalId) {
-    // Standardize to canonical ID
-    cart.userId = canonicalId;
-    await cart.save();
+      if (!cart) {
+        cart = new Cart({
+          userId: canonicalId,
+          items: []
+        });
+        await cart.save();
+      } else if (cart.userId !== canonicalId) {
+        // Standardize to canonical ID
+        cart.userId = canonicalId;
+        await cart.save();
+      }
+
+      return cart;
+    } catch (dbErr) {
+      console.warn("[Cart] MongoDB query failed, falling back to cache:", dbErr.message);
+    }
   }
 
-  return cart;
+  // Fallback to cache / json
+  const carts = readData(CARTS_FILE, []);
+  let found = carts.find(c => c.userId === canonicalId || (user && c.userId === String(user.id)) || (user && user.email && c.userId === user.email.toLowerCase()));
+  if (!found) {
+    found = {
+      userId: canonicalId,
+      items: [],
+      save: async function () {
+        const idx = carts.findIndex(c => c.userId === canonicalId);
+        if (idx >= 0) carts[idx] = this;
+        else carts.push(this);
+        writeData(CARTS_FILE, carts);
+      }
+    };
+  }
+
+  if (!found.getSummary) {
+    found.getSummary = function () {
+      const items = (found.items || []).map(item => {
+        const itemObj = { ...item };
+        if (!itemObj.id && itemObj.productId) itemObj.id = itemObj.productId;
+        return itemObj;
+      });
+      const totalItems = items.reduce((sum, item) => sum + (item.quantity || 0), 0);
+      const totalPrice = items.reduce((sum, item) => sum + ((item.price || 0) * (item.quantity || 0)), 0);
+      return {
+        _id: found._id || canonicalId,
+        userId: canonicalId,
+        items,
+        totalItems,
+        totalPrice: Math.round(totalPrice * 100) / 100
+      };
+    };
+  }
+
+  return found;
 }
 
 /**
@@ -40,13 +88,17 @@ async function getOrCreateCart(req) {
 router.get("/", authenticate, async (req, res) => {
   try {
     const cart = await getOrCreateCart(req);
+    const summary = typeof cart.getSummary === "function" ? cart.getSummary() : cart;
     res.json({
       success: true,
-      cart: cart.getSummary()
+      cart: summary
     });
   } catch (error) {
     console.error("Fetch cart error:", error);
-    res.status(500).json({ success: false, error: "Failed to load cart" });
+    res.json({
+      success: true,
+      cart: { userId: req.userId, items: [], totalItems: 0, totalPrice: 0 }
+    });
   }
 });
 

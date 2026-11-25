@@ -26,30 +26,37 @@ router.get("/", optionalAuth, async (req, res) => {
       (user.role && user.role.toUpperCase() === "ADMIN") ||
       (user.email && (user.email.toLowerCase() === "gharsansarshop@gmail.com" || user.email.toLowerCase() === "gharsansarwebsite@gmail.com"));
 
+    const mongoose = require("mongoose");
     let orders = [];
 
-    if (isAdmin) {
-      // Admin sees all orders
-      orders = await Order.find({}).sort({ createdAt: -1 });
-    } else {
-      // Regular customer sees only their own orders
-      const userQueries = [
-        { userId: req.userId },
-        { "customer.email": user.email ? user.email.toLowerCase() : "" }
-      ];
-      if (user.id) userQueries.push({ userId: String(user.id) });
-      if (user._id) userQueries.push({ userId: user._id.toString() });
-      if (user.phone) {
-        const cleanPhone = user.phone.replace(/\D/g, "");
-        userQueries.push({ "customer.phone": user.phone });
-        if (cleanPhone) userQueries.push({ "customer.phone": cleanPhone });
-      }
+    if (mongoose.connection.readyState === 1) {
+      try {
+        if (isAdmin) {
+          // Admin sees all orders
+          orders = await Order.find({}).sort({ createdAt: -1 });
+        } else {
+          // Regular customer sees only their own orders
+          const userQueries = [
+            { userId: req.userId },
+            { "customer.email": user.email ? user.email.toLowerCase() : "" }
+          ];
+          if (user.id) userQueries.push({ userId: String(user.id) });
+          if (user._id) userQueries.push({ userId: user._id.toString() });
+          if (user.phone) {
+            const cleanPhone = user.phone.replace(/\D/g, "");
+            userQueries.push({ "customer.phone": user.phone });
+            if (cleanPhone) userQueries.push({ "customer.phone": cleanPhone });
+          }
 
-      orders = await Order.find({ $or: userQueries }).sort({ createdAt: -1 });
+          orders = await Order.find({ $or: userQueries }).sort({ createdAt: -1 });
+        }
+      } catch (dbErr) {
+        console.warn("[Orders API] MongoDB query failed, falling back to cached file:", dbErr.message);
+      }
     }
 
-    // Fallback if Atlas collection returned empty but orders.json has legacy records
-    if (orders.length === 0) {
+    // Fallback if Atlas collection returned empty or query failed
+    if (!orders || orders.length === 0) {
       try {
         const rawJsonOrders = readData(ORDERS_FILE, []);
         if (isAdmin) {
@@ -64,10 +71,15 @@ router.get("/", optionalAuth, async (req, res) => {
       } catch (e) {}
     }
 
-    res.json(orders);
+    res.json(orders || []);
   } catch (error) {
     console.error("Fetch orders error:", error);
-    res.status(500).json({ error: "Failed to load orders", success: false });
+    try {
+      const rawJsonOrders = readData(ORDERS_FILE, []);
+      res.json(rawJsonOrders || []);
+    } catch (e) {
+      res.json([]);
+    }
   }
 });
 
@@ -211,9 +223,9 @@ router.post("/", optionalAuth, async (req, res) => {
       discount: calculatedDiscount,
       total: grandTotal,
       status: "processing",
-      paymentStatus: paymentStatus || "paid",
-      paymentId: paymentId || `pay_sim_${Date.now().toString().slice(-6)}`,
-      paymentMethod: paymentMethod || "razorpay_dummy",
+      paymentStatus: paymentStatus || "unpaid",
+      paymentId: paymentId || "",
+      paymentMethod: paymentMethod || "whatsapp_qr",
       notes: notes || "",
       createdAt: now,
       updatedAt: now
@@ -326,21 +338,34 @@ router.post("/", optionalAuth, async (req, res) => {
 
 /**
  * PATCH /api/v1/orders/:id/status
- * Update order status in MongoDB Atlas.
+ * Update order status or payment status in MongoDB Atlas.
  */
 router.patch(["/:id/status", "/:id/status-update"], requireAdmin, async (req, res) => {
   try {
     const orderId = req.params.id;
-    const { status } = req.body;
+    const { status, paymentStatus } = req.body;
 
-    const validStatuses = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"];
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({ error: "Invalid status value", success: false });
+    const updateFields = { updatedAt: new Date() };
+
+    if (status) {
+      const validStatuses = ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"];
+      if (!validStatuses.includes(status.toLowerCase())) {
+        return res.status(400).json({ error: "Invalid status value", success: false });
+      }
+      updateFields.status = status.toLowerCase();
+    }
+
+    if (paymentStatus) {
+      const validPaymentStatuses = ["unpaid", "pending", "paid", "refunded", "failed"];
+      if (!validPaymentStatuses.includes(paymentStatus.toLowerCase())) {
+        return res.status(400).json({ error: "Invalid payment status value", success: false });
+      }
+      updateFields.paymentStatus = paymentStatus.toLowerCase();
     }
 
     const updated = await Order.findOneAndUpdate(
       { $or: [{ id: orderId }, { orderNumber: orderId }] },
-      { $set: { status, updatedAt: new Date() } },
+      { $set: updateFields },
       { new: true }
     );
 
@@ -353,16 +378,64 @@ router.patch(["/:id/status", "/:id/status-update"], requireAdmin, async (req, re
       const rawOrders = readData(ORDERS_FILE, []);
       const idx = rawOrders.findIndex((o) => o.id === orderId || o.orderNumber === orderId);
       if (idx !== -1) {
-        rawOrders[idx].status = status;
+        if (updateFields.status) rawOrders[idx].status = updateFields.status;
+        if (updateFields.paymentStatus) rawOrders[idx].paymentStatus = updateFields.paymentStatus;
         rawOrders[idx].updatedAt = new Date().toISOString();
         writeData(ORDERS_FILE, rawOrders);
       }
     } catch (e) {}
 
-    res.json({ success: true, message: "Order status updated", order: updated });
+    res.json({ success: true, message: "Order updated successfully", order: updated });
   } catch (error) {
-    console.error("Order status update error:", error);
+    console.error("Order update error:", error);
     res.status(500).json({ error: "Failed to update status", success: false });
+  }
+});
+
+/**
+ * PATCH /api/v1/orders/:id/payment-status
+ * Dedicated endpoint for updating payment status (UNPAID / PAID / REFUNDED).
+ */
+router.patch(["/:id/payment-status", "/:id/payment"], requireAdmin, async (req, res) => {
+  try {
+    const orderId = req.params.id;
+    const { paymentStatus } = req.body;
+
+    if (!paymentStatus) {
+      return res.status(400).json({ error: "paymentStatus is required", success: false });
+    }
+
+    const normalized = paymentStatus.toLowerCase();
+    const validPaymentStatuses = ["unpaid", "pending", "paid", "refunded", "failed"];
+    if (!validPaymentStatuses.includes(normalized)) {
+      return res.status(400).json({ error: "Invalid payment status value", success: false });
+    }
+
+    const updated = await Order.findOneAndUpdate(
+      { $or: [{ id: orderId }, { orderNumber: orderId }] },
+      { $set: { paymentStatus: normalized, updatedAt: new Date() } },
+      { new: true }
+    );
+
+    if (!updated) {
+      return res.status(404).json({ error: "Order not found", success: false });
+    }
+
+    // Keep orders.json sync
+    try {
+      const rawOrders = readData(ORDERS_FILE, []);
+      const idx = rawOrders.findIndex((o) => o.id === orderId || o.orderNumber === orderId);
+      if (idx !== -1) {
+        rawOrders[idx].paymentStatus = normalized;
+        rawOrders[idx].updatedAt = new Date().toISOString();
+        writeData(ORDERS_FILE, rawOrders);
+      }
+    } catch (e) {}
+
+    res.json({ success: true, message: `Payment status updated to ${normalized}`, order: updated });
+  } catch (error) {
+    console.error("Payment status update error:", error);
+    res.status(500).json({ error: "Failed to update payment status", success: false });
   }
 });
 

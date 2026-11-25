@@ -163,11 +163,11 @@ const Services: React.FC = () => {
 
           <div className="flex items-center gap-3 shrink-0 flex-wrap justify-center">
             <a
-              href="tel:+918121135980"
+              href="tel:+917702835980"
               className="px-4 py-2.5 bg-white hover:bg-[#FAF7F2] text-gray-800 border border-[#E8E2D8] hover:border-[#7D3219] rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-all shadow-2xs cursor-pointer"
             >
               <Phone size={13} className="text-gray-700" />
-              <span>+91 81211 35980</span>
+              <span>+91 77028 35980</span>
             </a>
             <a
               href="https://wa.me/919248344434?text=Hello%20Ghar%20Sansar%2C%20I%20would%20like%20to%20consult%20about%20interior%20services."

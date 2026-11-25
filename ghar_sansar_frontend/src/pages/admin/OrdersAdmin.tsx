@@ -4,10 +4,24 @@ import { Search, FileText, Clock, Truck, ShieldCheck, Printer, X, Loader } from 
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 
+const fixImageUrl = (url?: string): string => {
+  if (!url) return "";
+  let fixed = url
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/([^:]\/)\/+/g, "$1");
+  fixed = fixed.replace(/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?/, "");
+  if (fixed.startsWith("http://backend.gharsansar.website") || fixed.startsWith("http://lx70r6zsef")) {
+    fixed = fixed.replace(/^http:/, "https:");
+  }
+  return fixed;
+};
+
 const OrdersAdmin: React.FC = () => {
   const { orders, fetchUserOrders } = useOrders();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [paymentFilter, setPaymentFilter] = useState<string>('All');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [printMode, setPrintMode] = useState<'standard' | 'thermal'>('standard');
 
@@ -83,11 +97,15 @@ const OrdersAdmin: React.FC = () => {
   // Update order status on server
   const handleStatusUpdate = async (orderId: string, newStatus: string) => {
     try {
+      const token = localStorage.getItem('token');
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json'
+      };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
       const response = await fetch(`${API_BASE}/orders/${orderId}/status`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json'
-        },
+        headers,
         body: JSON.stringify({ status: newStatus.toLowerCase() })
       });
       if (!response.ok) throw new Error("Failed to update status on server");
@@ -100,6 +118,30 @@ const OrdersAdmin: React.FC = () => {
     }
   };
 
+  // Update payment status on server (Admin toggles UNPAID / PAID / REFUNDED)
+  const handlePaymentStatusUpdate = async (orderId: string, newPaymentStatus: string) => {
+    try {
+      const token = localStorage.getItem('token');
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json'
+      };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const response = await fetch(`${API_BASE}/orders/${orderId}/status`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ paymentStatus: newPaymentStatus.toLowerCase() })
+      });
+      if (!response.ok) throw new Error("Failed to update payment status on server");
+      
+      toast.success(`Payment status marked as ${newPaymentStatus.toUpperCase()}`);
+      fetchUserOrders();
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to update payment status');
+    }
+  };
+
   // Filter orders
   const filteredOrders = useMemo(() => {
     return orders.filter(order => {
@@ -109,10 +151,15 @@ const OrdersAdmin: React.FC = () => {
         order.customer.email.toLowerCase().includes(searchTerm.toLowerCase());
       
       const matchesStatus = statusFilter === 'All' || order.status.toLowerCase() === statusFilter.toLowerCase();
+
+      const orderPay = (order.paymentStatus || 'unpaid').toLowerCase();
+      const matchesPayment = paymentFilter === 'All' ||
+        (paymentFilter === 'unpaid' && (orderPay === 'unpaid' || orderPay === 'pending')) ||
+        orderPay === paymentFilter.toLowerCase();
       
-      return matchesSearch && matchesStatus;
+      return matchesSearch && matchesStatus && matchesPayment;
     });
-  }, [orders, searchTerm, statusFilter]);
+  }, [orders, searchTerm, statusFilter, paymentFilter]);
 
   // Handle printing
   const handlePrint = () => {
@@ -142,6 +189,10 @@ const OrdersAdmin: React.FC = () => {
             padding: 0 !important;
             box-shadow: none !important;
             border: none !important;
+          }
+          #printable-bill img {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           /* Specialized 80mm thermal receipt constraints */
           .thermal-layout {
@@ -183,7 +234,7 @@ const OrdersAdmin: React.FC = () => {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.1 }}
-        className="bg-white rounded-2xl shadow-lg p-4 grid grid-cols-1 md:grid-cols-2 gap-4"
+        className="bg-white rounded-2xl shadow-lg p-4 grid grid-cols-1 md:grid-cols-3 gap-4"
       >
         <div className="relative">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
@@ -201,11 +252,23 @@ const OrdersAdmin: React.FC = () => {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition appearance-none bg-white font-medium text-gray-700 cursor-pointer"
           >
-            <option value="All">All Statuses</option>
+            <option value="All">All Order Statuses</option>
             <option value="processing">Processing</option>
             <option value="shipped">Shipped</option>
             <option value="delivered">Delivered</option>
             <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div>
+          <select
+            value={paymentFilter}
+            onChange={(e) => setPaymentFilter(e.target.value)}
+            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition appearance-none bg-white font-medium text-gray-700 cursor-pointer"
+          >
+            <option value="All">All Payment Statuses</option>
+            <option value="unpaid">⚠️ Unpaid (Pending QR / Cash)</option>
+            <option value="paid">✅ Paid</option>
+            <option value="refunded">↩️ Refunded</option>
           </select>
         </div>
       </motion.div>
@@ -251,9 +314,21 @@ const OrdersAdmin: React.FC = () => {
                     </td>
                     <td className="p-4 sm:p-6 font-bold text-gray-900">₹{(order.total || 0).toLocaleString()}</td>
                     <td className="p-4 sm:p-6">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200">
-                        <ShieldCheck className="w-3.5 h-3.5" /> PAID
-                      </span>
+                      <select
+                        value={order.paymentStatus === 'paid' ? 'paid' : order.paymentStatus === 'refunded' ? 'refunded' : 'unpaid'}
+                        onChange={(e) => handlePaymentStatusUpdate(order.id, e.target.value)}
+                        className={`px-3 py-1.5 rounded-lg border text-xs font-bold outline-none cursor-pointer transition-colors shadow-sm ${
+                          order.paymentStatus === 'paid'
+                            ? 'bg-green-50 text-green-700 border-green-300 hover:bg-green-100'
+                            : order.paymentStatus === 'refunded'
+                            ? 'bg-purple-50 text-purple-700 border-purple-300 hover:bg-purple-100'
+                            : 'bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100'
+                        }`}
+                      >
+                        <option value="unpaid">⚠️ UNPAID</option>
+                        <option value="paid">✅ PAID</option>
+                        <option value="refunded">↩️ REFUNDED</option>
+                      </select>
                     </td>
                     <td className="p-4 sm:p-6">
                       <select
@@ -405,7 +480,15 @@ const OrdersAdmin: React.FC = () => {
                           <span className="font-semibold">Date:</span> {new Date(selectedOrder.createdAt || new Date()).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}
                         </p>
                         <p className="text-sm text-gray-500 mt-0.5">
-                          <span className="font-semibold">Status:</span> {selectedOrder.status}
+                          <span className="font-semibold">Order Status:</span> <span className="capitalize">{selectedOrder.status}</span>
+                        </p>
+                        <p className="text-sm mt-0.5">
+                          <span className="font-semibold text-gray-500">Payment:</span>{' '}
+                          <span className={`font-bold uppercase ${
+                            selectedOrder.paymentStatus === 'paid' ? 'text-green-600' : selectedOrder.paymentStatus === 'refunded' ? 'text-purple-600' : 'text-amber-600'
+                          }`}>
+                            {selectedOrder.paymentStatus === 'paid' ? 'PAID' : selectedOrder.paymentStatus === 'refunded' ? 'REFUNDED' : 'UNPAID'}
+                          </span>
                         </p>
                       </div>
                     </div>
@@ -435,23 +518,67 @@ const OrdersAdmin: React.FC = () => {
                       <table className="w-full border-collapse">
                         <thead>
                           <tr className="bg-gray-50 text-gray-500 text-xs font-bold uppercase tracking-wider border-b border-gray-100">
-                            <th className="p-4 text-left">Product Name</th>
-                            <th className="p-4 text-center">Qty</th>
-                            <th className="p-4 text-right">Unit Price</th>
-                            <th className="p-4 text-right">Amount</th>
+                            <th className="p-4 text-left">Product Details</th>
+                            <th className="p-4 text-center w-24">Qty</th>
+                            <th className="p-4 text-right w-32">Unit Price</th>
+                            <th className="p-4 text-right w-32">Amount</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100 text-sm text-gray-800">
-                          {selectedOrder.items.map((item) => (
-                            <tr key={item.id}>
-                              <td className="p-4 font-semibold text-gray-900">{item.name}</td>
-                              <td className="p-4 text-center">{item.quantity}</td>
-                              <td className="p-4 text-right">₹{(item.price || 0).toLocaleString()}</td>
-                              <td className="p-4 text-right font-bold text-gray-900">
-                                ₹{((item.price || 0) * (item.quantity || 1)).toLocaleString()}
-                              </td>
-                            </tr>
-                          ))}
+                          {selectedOrder.items.map((item, idx) => {
+                            const imgSrc = fixImageUrl(item.image);
+                            return (
+                              <tr key={item.id || idx} className="hover:bg-gray-50/50 transition-colors">
+                                <td className="p-4">
+                                  <div className="flex items-center gap-3.5">
+                                    {imgSrc ? (
+                                      <img
+                                        src={imgSrc}
+                                        alt={item.name}
+                                        className="w-14 h-14 rounded-lg object-contain bg-white border border-gray-200 p-1 shrink-0 print:border-gray-300"
+                                        onError={(e) => {
+                                          (e.target as HTMLElement).style.display = 'none';
+                                        }}
+                                      />
+                                    ) : (
+                                      <div className="w-14 h-14 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400 text-[10px] shrink-0 font-medium">
+                                        No Image
+                                      </div>
+                                    )}
+                                    <div className="min-w-0">
+                                      <div className="font-semibold text-gray-900 leading-snug">
+                                        {item.name}
+                                      </div>
+                                      {(item.selectedSize || item.selectedColor) && (
+                                        <div className="text-xs text-gray-500 mt-1 flex flex-wrap gap-2">
+                                          {item.selectedSize && (
+                                            <span className="inline-block bg-gray-100 px-1.5 py-0.5 rounded text-[11px] font-medium text-gray-700 print:bg-transparent print:border print:border-gray-300">
+                                              Size: {item.selectedSize}
+                                            </span>
+                                          )}
+                                          {item.selectedColor && (
+                                            <span className="inline-block bg-gray-100 px-1.5 py-0.5 rounded text-[11px] font-medium text-gray-700 print:bg-transparent print:border print:border-gray-300">
+                                              Color: {item.selectedColor}
+                                            </span>
+                                          )}
+                                        </div>
+                                      )}
+                                      {item.isReturnGift && (
+                                        <span className="inline-block mt-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                                          Return Gift Bulk Order
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="p-4 text-center font-medium text-gray-900">{item.quantity}</td>
+                                <td className="p-4 text-right text-gray-700 font-mono">₹{(item.price || 0).toLocaleString()}</td>
+                                <td className="p-4 text-right font-bold text-gray-900 font-mono">
+                                  ₹{((item.price || 0) * (item.quantity || 1)).toLocaleString()}
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
@@ -510,7 +637,8 @@ const OrdersAdmin: React.FC = () => {
                       <div><strong>Invoice:</strong> {selectedOrder.orderNumber}</div>
                       <div className="truncate"><strong>ID:</strong> {selectedOrder.id}</div>
                       <div><strong>Date:</strong> {new Date(selectedOrder.createdAt || new Date()).toLocaleDateString()}</div>
-                      <div><strong>Status:</strong> {selectedOrder.status}</div>
+                      <div><strong>Order Status:</strong> {selectedOrder.status}</div>
+                      <div><strong>Payment:</strong> {(selectedOrder.paymentStatus || 'unpaid').toUpperCase()}</div>
                     </div>
 
                     <div className="border-b border-black border-dashed py-1"></div>
