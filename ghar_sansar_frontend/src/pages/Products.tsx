@@ -42,6 +42,8 @@ export const allCollectionOptions = [
   { key: "Water Fountains", label: "Water Fountains" },
   { key: "Wall Clocks", label: "Wall Clocks" },
   { key: "Traditional Rajasthan Idols", label: "Traditional Rajasthan Idols" },
+  { key: "God Idols", label: "Lord & God Idols" },
+  { key: "Pen Stands", label: "Pen Stands & Desk Organizers" },
   { key: "Garden Tools & Compost", label: "Garden Tools & Compost" },
   { key: "Handicrafts & Gifts", label: "Handicrafts & Gifts" },
   { key: "Ceramic Pots", label: "Ceramic Pots" },
@@ -60,6 +62,8 @@ function formatName(name: string) {
   if (name === "birds_and_accessories") return "Birds And Accessories";
   if (name.toLowerCase().includes("harsh")) return "Harshadeep Planters & Pots";
   if (name.toLowerCase().includes("milton")) return "Milton Water Bottles";
+  if (name.toLowerCase().includes("god") || name.toLowerCase().includes("lord")) return "Lord & God Idols";
+  if (name.toLowerCase().includes("pen")) return "Pen Stands & Desk Organizers";
   return name
     .replace(/_/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
@@ -259,17 +263,64 @@ const ProductsPage: React.FC = () => {
     setCurrentSlideIndex(idx);
   };
 
+  // Dynamically ensure every category present in the products catalog is included in filter options
+  const availableCategories = useMemo(() => {
+    const seen = new Set(allCollectionOptions.map((c) => c.key.toLowerCase()));
+    const result = [...allCollectionOptions];
+
+    products.forEach((p) => {
+      const cat = (p.category || "").trim();
+      if (cat && !seen.has(cat.toLowerCase())) {
+        seen.add(cat.toLowerCase());
+        result.push({
+          key: cat,
+          label: formatName(cat),
+        });
+      }
+    });
+
+    return result;
+  }, [products]);
+
   // Base products for current category filter
   const baseCategoryProducts = useMemo(() => {
     if (categoryFilter === "All") return products;
-    return products.filter(
-      (p) =>
-        p.category?.toLowerCase() === categoryFilter.toLowerCase() ||
-        (categoryFilter === "German Silver & More" && p.category?.toLowerCase().includes("german")) ||
-        (categoryFilter.toLowerCase().includes("harsh") && p.category?.toLowerCase().includes("harsh")) ||
-        (categoryFilter.toLowerCase().includes("milton") && p.category?.toLowerCase().includes("milton"))
-    );
+    const catLower = categoryFilter.toLowerCase();
+    return products.filter((p) => {
+      const pCat = (p.category || "").toLowerCase();
+      return (
+        pCat === catLower ||
+        (categoryFilter === "German Silver & More" && pCat.includes("german")) ||
+        (catLower.includes("harsh") && pCat.includes("harsh")) ||
+        (catLower.includes("milton") && pCat.includes("milton")) ||
+        ((catLower === "god idols" || catLower.includes("lord") || catLower === "god idol") && (pCat === "god idols" || pCat.includes("god idol"))) ||
+        ((catLower === "pen stands" || catLower.includes("pen stand") || catLower === "pen stand") && (pCat === "pen stands" || pCat.includes("pen stand")))
+      );
+    });
   }, [products, categoryFilter]);
+
+  // Live product counts per category for user clarity
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    products.forEach((p) => {
+      const pCat = (p.category || "").toLowerCase();
+      availableCategories.forEach((c) => {
+        if (c.key === "All") return;
+        const cKeyLower = c.key.toLowerCase();
+        const matches =
+          pCat === cKeyLower ||
+          (c.key === "German Silver & More" && pCat.includes("german")) ||
+          (cKeyLower.includes("harsh") && pCat.includes("harsh")) ||
+          (cKeyLower.includes("milton") && pCat.includes("milton")) ||
+          ((cKeyLower === "god idols" || cKeyLower.includes("lord") || cKeyLower === "god idol") && (pCat === "god idols" || pCat.includes("god idol"))) ||
+          ((cKeyLower === "pen stands" || cKeyLower.includes("pen stand") || cKeyLower === "pen stand") && (pCat === "pen stands" || pCat.includes("pen stand")));
+        if (matches) {
+          counts[c.key] = (counts[c.key] || 0) + 1;
+        }
+      });
+    });
+    return counts;
+  }, [products, availableCategories]);
 
   const NON_COOKWARE_CATS = [
     "garden tools & compost",
@@ -405,11 +456,15 @@ const ProductsPage: React.FC = () => {
       }
       // Category
       if (categoryFilter !== "All") {
+        const catLower = categoryFilter.toLowerCase();
+        const pCat = (p.category || "").toLowerCase();
         const matchesCategory =
-          p.category?.toLowerCase() === categoryFilter.toLowerCase() ||
-          (categoryFilter === "German Silver & More" && p.category?.toLowerCase().includes("german")) ||
-          (categoryFilter.toLowerCase().includes("harsh") && p.category?.toLowerCase().includes("harsh")) ||
-          (categoryFilter.toLowerCase().includes("milton") && p.category?.toLowerCase().includes("milton"));
+          pCat === catLower ||
+          (categoryFilter === "German Silver & More" && pCat.includes("german")) ||
+          (catLower.includes("harsh") && pCat.includes("harsh")) ||
+          (catLower.includes("milton") && pCat.includes("milton")) ||
+          ((catLower === "god idols" || catLower.includes("lord") || catLower === "god idol") && (pCat === "god idols" || pCat.includes("god idol"))) ||
+          ((catLower === "pen stands" || catLower.includes("pen stand") || catLower === "pen stand") && (pCat === "pen stands" || pCat.includes("pen stand")));
         if (!matchesCategory) return false;
       }
       // Subcategory / Pill filter
@@ -466,20 +521,23 @@ const ProductsPage: React.FC = () => {
         return (a.price || 0) - (b.price || 0);
       });
 
-      // Group products into category buckets matching allCollectionOptions
-      const categoryOrder = allCollectionOptions
+      // Group products into category buckets matching availableCategories
+      const categoryOrder = availableCategories
         .map((c) => c.key)
         .filter((k) => k !== "All");
 
       const getCategoryKey = (p: Product) => {
         const cat = (p.category || "").toLowerCase();
         for (const opt of categoryOrder) {
+          const optLower = opt.toLowerCase();
           if (
-            opt.toLowerCase() === cat ||
+            optLower === cat ||
             (opt === "German Silver & More" && cat.includes("german")) ||
             (opt === "sonu_steel_products" && (cat.includes("sonu") || p.title?.toLowerCase().includes("sonu"))) ||
-            (opt.toLowerCase().includes("harsh") && cat.includes("harsh")) ||
-            (opt.toLowerCase().includes("milton") && cat.includes("milton"))
+            (optLower.includes("harsh") && cat.includes("harsh")) ||
+            (optLower.includes("milton") && cat.includes("milton")) ||
+            ((optLower === "god idols" || optLower.includes("lord")) && (cat === "god idols" || cat.includes("god idol"))) ||
+            ((optLower === "pen stands" || optLower.includes("pen")) && (cat === "pen stands" || cat.includes("pen stand")))
           ) {
             return opt;
           }
@@ -538,6 +596,7 @@ const ProductsPage: React.FC = () => {
     priceRangeFilter,
     sortOrder,
     pillCategories,
+    availableCategories,
   ]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage));
@@ -783,12 +842,12 @@ const ProductsPage: React.FC = () => {
               <div className="hidden sm:block w-48 sm:w-60 relative z-30">
                 <CustomSelect
                   value={categoryFilter}
-                  options={allCollectionOptions.map((c) => c.key)}
+                  options={availableCategories.map((c) => c.key)}
                   onChange={(val) => updateQuery({ category: val, subCategory: "All", page: 1 })}
                   placeholder="All Collections"
-                  dropdownClassName="w-60 sm:w-68 max-h-80 overflow-y-auto shadow-xl"
+                  dropdownClassName="w-60 sm:w-68 max-h-80 overflow-y-auto shadow-xl custom-scrollbar"
                   formatValue={(val) => {
-                    const found = allCollectionOptions.find((c) => c.key === val);
+                    const found = availableCategories.find((c) => c.key === val);
                     return found ? found.label : (val === "All" ? "All Collections" : formatName(val));
                   }}
                 />
@@ -889,9 +948,10 @@ const ProductsPage: React.FC = () => {
                 />
               </button>
               {openSections.category && (
-                <div className="mt-3 flex flex-col space-y-1.5 max-h-[580px] overflow-y-auto pr-1">
-                  {allCollectionOptions.map((item) => {
+                <div className="mt-3 flex flex-col space-y-1.5 max-h-[660px] overflow-y-auto pr-1.5 custom-scrollbar">
+                  {availableCategories.map((item) => {
                     const isSelected = categoryFilter === item.key;
+                    const count = item.key === "All" ? products.length : (categoryCounts[item.key] || 0);
                     return (
                       <label
                         key={item.key}
@@ -912,7 +972,7 @@ const ProductsPage: React.FC = () => {
                         </div>
                         {/* Label */}
                         <span
-                          className={`truncate text-[13px] transition-colors ${
+                          className={`truncate text-[13px] transition-colors flex-1 ${
                             isSelected
                               ? "font-medium text-black"
                               : "font-normal text-[#5F5850] group-hover:text-black"
@@ -920,6 +980,17 @@ const ProductsPage: React.FC = () => {
                         >
                           {item.label}
                         </span>
+                        {count > 0 && (
+                          <span
+                            className={`text-[11px] font-mono px-1.5 py-0.5 rounded shrink-0 transition-colors ${
+                              isSelected
+                                ? "bg-black text-white font-semibold"
+                                : "text-stone-400 group-hover:text-stone-700 bg-stone-50"
+                            }`}
+                          >
+                            {count}
+                          </span>
+                        )}
                       </label>
                     );
                   })}
@@ -1119,11 +1190,12 @@ const ProductsPage: React.FC = () => {
                 </div>
 
                 {/* Mobile Categories */}
-                <div className="flex-1 overflow-y-auto">
+                <div className="flex-1 overflow-y-auto custom-scrollbar">
                   <h3 className="text-xs font-semibold text-gray-950 mb-3 uppercase tracking-wider">Categories</h3>
                   <div className="flex flex-col space-y-1.5 pr-1">
-                    {allCollectionOptions.map((cat) => {
+                    {availableCategories.map((cat) => {
                       const isSelected = categoryFilter === cat.key;
+                      const count = cat.key === "All" ? products.length : (categoryCounts[cat.key] || 0);
                       return (
                         <button
                           key={cat.key}
@@ -1145,7 +1217,12 @@ const ProductsPage: React.FC = () => {
                           >
                             {isSelected && <Check size={11} strokeWidth={3} />}
                           </div>
-                          <span className="truncate">{cat.label}</span>
+                          <span className="truncate flex-1">{cat.label}</span>
+                          {count > 0 && (
+                            <span className="text-[11px] font-mono text-stone-400">
+                              {count}
+                            </span>
+                          )}
                         </button>
                       );
                     })}

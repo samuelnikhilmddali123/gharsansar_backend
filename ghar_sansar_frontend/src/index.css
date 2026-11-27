@@ -193,6 +193,27 @@
   background: #555;
 }
 
+/* Dedicated refined custom scrollbar utility for scrollable panels */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #f5f2eb;
+  border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #c5bcae;
+  border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #8e8373;
+}
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #c5bcae #f5f2eb;
+}
+
 /* Clean scrollbar suppression utilities */
 .no-scrollbar::-webkit-scrollbar,
 .scrollbar-none::-webkit-scrollbar {
