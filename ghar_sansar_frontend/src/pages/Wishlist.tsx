@@ -6,20 +6,7 @@ import { useProducts, Product } from "../context/ProductContext";
 import { Heart, ShoppingBag, Trash2, ArrowRight, Home, Sparkles, Check } from "lucide-react";
 import { motion } from "framer-motion";
 import toast from "react-hot-toast";
-
-// Helper to normalize image paths
-const fixImageUrl = (url?: string) => {
-  if (!url) return "";
-  let fixed = url
-    .replace(/^https?:\/\/https?:\/\//, "https://")
-    .replace(/\s/g, "%20")
-    .replace(/([^:]\/)\/+/g, "$1");
-  fixed = fixed.replace(/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?/, "");
-  if (fixed.startsWith("http://backend.gharsansar.website") || fixed.startsWith("http://lx70r6zsef")) {
-    fixed = fixed.replace(/^http:/, "https:");
-  }
-  return fixed;
-};
+import { fixImageUrl } from "../utils/imageUrl";
 
 const Wishlist: React.FC = () => {
   const { wishlist, items: rawItems, removeFromWishlist, loading } = useWishlist();

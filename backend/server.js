@@ -141,7 +141,7 @@ app.post("/api/cms/categories", (req, res) => {
 });
 // ---------------------
 
-// Middleware to normalize double spaces in folder names for static product assets
+// Middleware to normalize folder names for static product assets
 app.use((req, res, next) => {
   if (req.url && req.url.startsWith("/products")) {
     try {
@@ -151,6 +151,11 @@ app.use((req, res, next) => {
         if (normalized !== req.url) {
           req.url = normalized;
         }
+      }
+      if (/\/products\/harshadeep\s+pots\//i.test(decodedPath) || /\/products\/harshdeep\s+pots\//i.test(decodedPath)) {
+        req.url = req.url
+          .replace(/\/products\/harshadeep(?:%20|\s)+pots\//i, "/products/harshdeep%20products/")
+          .replace(/\/products\/harshdeep(?:%20|\s)+pots\//i, "/products/harshdeep%20products/");
       }
     } catch (err) {
       // Ignore URI decode errors

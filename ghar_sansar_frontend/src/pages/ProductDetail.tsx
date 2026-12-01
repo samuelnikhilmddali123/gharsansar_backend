@@ -41,6 +41,12 @@ import { useWishlist } from "../context/WishlistContext";
 import { useAuth } from "../context/AuthContext";
 import { useOrders } from "../context/OrderContext";
 import { generateOrderId, generateSingleProductWhatsAppMessage, openWhatsAppOrderUrl } from "../utils/whatsappOrder";
+import {
+  getProductColorOptions,
+  getProductSizeOptions,
+  getProductSpecifications,
+  type ProductSizeOption,
+} from "../utils/productSpecs";
 import ProductCard from "../components/ProductCard";
 import StudioImage from "../components/StudioImage";
 import toast from "react-hot-toast";
@@ -442,6 +448,9 @@ const ProductDetail: React.FC = () => {
       price: effectivePrice, // Customer pays actualPrice (₹2,500)
       image: product.image || product.images?.[0],
       quantity: quantity,
+      selectedSize: activeSizeOption
+        ? `${activeSizeOption.label} (${activeSizeOption.measurement})`
+        : undefined,
       isReturnGift: state?.isReturnGift,
       minQty: state?.isReturnGift ? 50 : 1,
       stock: product.stock
@@ -480,11 +489,68 @@ const ProductDetail: React.FC = () => {
       },
       quantity: quantity,
       unitPrice: product.price,
-      selectedSize: undefined,
+      selectedSize: activeSizeOption
+        ? `${activeSizeOption.label} (${activeSizeOption.measurement})`
+        : undefined,
       selectedColor: undefined
     });
     openWhatsAppOrderUrl(msg);
   };
+
+  const sizeOptions = useMemo(() => {
+    if (!product) return [];
+    return getProductSizeOptions(product, products);
+  }, [product, products]);
+
+  const colorOptions = useMemo(() => {
+    if (!product) return [];
+    return getProductColorOptions(product, products);
+  }, [product, products]);
+
+  const activeColorOption = useMemo(
+    () => colorOptions.find((c) => c.isCurrent) || null,
+    [colorOptions]
+  );
+
+  const [selectedSizeIndex, setSelectedSizeIndex] = useState<number>(0);
+
+  useEffect(() => {
+    if (sizeOptions.length === 0) {
+      setSelectedSizeIndex(0);
+      return;
+    }
+    const currentIdx = sizeOptions.findIndex((o) => o.isCurrent);
+    setSelectedSizeIndex(currentIdx >= 0 ? currentIdx : 0);
+  }, [mainProductId, sizeOptions]);
+
+  const activeSizeOption: ProductSizeOption | null =
+    sizeOptions.length > 0 ? sizeOptions[selectedSizeIndex] || sizeOptions[0] : null;
+
+  const navigateToSiblingProduct = (siblingId: string) => {
+    const siblingProd = products.find(
+      (p) => String(p.id || (p as any)._id) === String(siblingId)
+    );
+    navigate(`/product/${encodeURIComponent(siblingId)}`, {
+      state: siblingProd
+        ? state?.isReturnGift
+          ? { ...siblingProd, isReturnGift: true }
+          : siblingProd
+        : undefined,
+    });
+  };
+
+  const handleSelectSizeOption = (opt: ProductSizeOption, idx: number) => {
+    if (opt.siblingProductId && opt.siblingProductId !== mainProductId) {
+      navigateToSiblingProduct(opt.siblingProductId);
+      return;
+    }
+    setSelectedSizeIndex(idx);
+  };
+
+  const productSpecs = useMemo(() => {
+    if (!product) return null;
+    return getProductSpecifications(product, activeSizeOption);
+  }, [product, activeSizeOption]);
 
   // Related products under the same category (or fallback bottles)
   const relatedProducts = useMemo(() => {
@@ -586,27 +652,74 @@ const ProductDetail: React.FC = () => {
     ? `${categoryDiscount}% OFF`
     : (strikePrice > actualPrice ? `${Math.round(((strikePrice - actualPrice) / strikePrice) * 100)}% OFF` : null);
 
+  const renderColorVariantSelector = (wrapperClassName = "") => {
+    if (colorOptions.length <= 1) return null;
+    return (
+      <div className={wrapperClassName}>
+        <div className="text-[13px] sm:text-sm text-stone-800 mb-2.5 flex flex-wrap items-center gap-1.5">
+          <span className="font-semibold text-gray-950">Selected Color:</span>
+          <span className="text-stone-600 font-normal">
+            {activeColorOption?.label || "Standard"}
+          </span>
+        </div>
+        <div className="flex items-center gap-2.5 overflow-x-auto py-0.5 lg:flex-wrap lg:overflow-visible">
+          {colorOptions.map((opt) => (
+            <button
+              key={opt.productId}
+              type="button"
+              onClick={() => {
+                if (!opt.isCurrent) navigateToSiblingProduct(opt.productId);
+              }}
+              title={`${opt.label}${opt.price > 0 ? ` · ₹${opt.price.toLocaleString("en-IN")}` : ""}`}
+              aria-label={`Select color ${opt.label}`}
+              aria-pressed={Boolean(opt.isCurrent)}
+              className={`group relative shrink-0 w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-xl bg-[#F3F2EE] p-1.5 flex items-center justify-center overflow-hidden transition cursor-pointer ${
+                opt.isCurrent
+                  ? "border-2 border-gray-900 shadow-xs"
+                  : "border border-stone-200 hover:border-stone-400"
+              }`}
+            >
+              {opt.image ? (
+                <StudioImage
+                  src={opt.image}
+                  alt={opt.label}
+                  loading="lazy"
+                  className="max-w-full max-h-full object-contain group-hover:scale-105 transition-transform duration-150"
+                />
+              ) : (
+                <span
+                  className="w-6 h-6 rounded-full border border-stone-300"
+                  style={{ backgroundColor: opt.swatchHex }}
+                />
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="min-h-screen bg-[#FAF7F2] pb-24 font-sans text-gray-900 selection:bg-[#C57053] selection:text-white antialiased">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 relative z-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 sm:pt-20 relative z-10">
         
         {/* Breadcrumb */}
-        <nav className="flex items-center space-x-2 text-xs text-stone-500 mb-6 font-normal">
-          <button onClick={() => navigate("/")} className="hover:text-stone-900 transition cursor-pointer">Home</button>
+        <nav className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-stone-500 mb-5 sm:mb-6 font-normal">
+          <button onClick={() => navigate("/")} className="hover:text-stone-900 transition cursor-pointer whitespace-nowrap">Home</button>
           <span className="text-stone-300">/</span>
-          <button onClick={() => navigate(state?.isReturnGift ? "/return-gifts" : "/products")} className="hover:text-stone-900 transition cursor-pointer">
+          <button onClick={() => navigate(state?.isReturnGift ? "/return-gifts" : "/products")} className="hover:text-stone-900 transition cursor-pointer whitespace-nowrap">
             {state?.isReturnGift ? "Return Gifts" : "Shop"}
           </button>
           <span className="text-stone-300">/</span>
-          <button onClick={() => navigate(state?.isReturnGift ? `/return-gifts?category=${product.category}` : `/products?category=${product.category}`)} className="hover:text-stone-900 transition cursor-pointer">
+          <button onClick={() => navigate(state?.isReturnGift ? `/return-gifts?category=${product.category}` : `/products?category=${product.category}`)} className="hover:text-stone-900 transition cursor-pointer whitespace-nowrap">
             {product.category || "General"}
           </button>
           <span className="text-stone-300">/</span>
-          <span className="text-stone-900 truncate max-w-[280px]">{product.title || product.name}</span>
+          <span className="text-stone-900 truncate max-w-[200px] sm:max-w-[280px]">{product.title || product.name}</span>
         </nav>
 
         {/* 2-Column Product Showcase Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-start mb-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-14 items-start mb-16">
           
           {/* Left Column: Clean Image Showcase */}
           <div className="lg:col-span-7">
@@ -651,6 +764,9 @@ const ProductDetail: React.FC = () => {
                 />
               </div>
             </div>
+
+            {/* Mobile View: Place Color Variants Between Image & Product Name */}
+            {renderColorVariantSelector("block lg:hidden mt-4 pt-3 border-t border-[#F0EAE1]")}
           </div>
 
           {/* Right Column: Clean Editorial Product Info & CTAs */}
@@ -707,9 +823,79 @@ const ProductDetail: React.FC = () => {
 
               {/* Concise Description */}
               {product.description && (
-                <p className="text-xs sm:text-sm text-stone-600 font-light leading-relaxed mb-6 pt-3 border-t border-[#F0EAE1]">
+                <p className="text-xs sm:text-sm text-stone-600 font-light leading-relaxed mb-5 pt-3 border-t border-[#F0EAE1]">
                   {product.description}
                 </p>
+              )}
+
+              {/* Key Product Specifications Summary */}
+              {productSpecs && productSpecs.highlights.length > 0 && (
+                <div className="grid grid-cols-2 gap-2.5 mb-5 pt-3 border-t border-[#F0EAE1]">
+                  {productSpecs.highlights.map((spec) => (
+                    <div
+                      key={spec.label}
+                      className="px-3 py-2.5 bg-white rounded-xl border border-[#E8E2D8]/80 shadow-2xs"
+                    >
+                      <span className="text-[10px] uppercase tracking-wider text-stone-400 font-medium block">
+                        {spec.label}
+                      </span>
+                      <span className="text-xs font-medium text-stone-800 block mt-0.5 leading-snug">
+                        {spec.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Desktop View: Color / Design Thumbnail Variants Selector */}
+              {renderColorVariantSelector("hidden lg:block mb-5 pt-3 border-t border-[#F0EAE1]")}
+
+              {/* Available Sizes Selector */}
+              {sizeOptions.length > 1 && (
+                <div className="mb-5 pt-3 border-t border-[#F0EAE1]">
+                  <div className="flex items-center justify-between text-xs mb-2.5">
+                    <span className="text-[11px] uppercase tracking-wider text-stone-500 font-medium">
+                      Select Size
+                    </span>
+                    {activeSizeOption && (activeSizeOption.measurement || activeSizeOption.capacityLtr) && (
+                      <span className="text-[11px] text-[#7D3219] font-medium">
+                        {[activeSizeOption.measurement, activeSizeOption.capacityLtr].filter(Boolean).join(" · ")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {sizeOptions.map((opt, idx) => {
+                      const isActive = idx === selectedSizeIndex;
+                      const subParts = [
+                        opt.measurement,
+                        opt.measurement ? opt.capacityLtr : "",
+                        !opt.measurement && opt.mrp ? `MRP ₹${opt.mrp.toLocaleString("en-IN")}` : "",
+                        opt.siblingPrice ? `₹${opt.siblingPrice.toLocaleString("en-IN")}` : "",
+                      ].filter(Boolean);
+                      return (
+                        <button
+                          key={`${opt.label}-${opt.measurement || opt.capacityLtr || idx}`}
+                          type="button"
+                          onClick={() => handleSelectSizeOption(opt, idx)}
+                          className={`px-3 py-2 rounded-xl border text-left transition cursor-pointer ${
+                            isActive
+                              ? "bg-[#F7EBE4] border-[#7D3219] text-[#7D3219] shadow-2xs"
+                              : "bg-white border-[#E8E2D8] text-stone-700 hover:border-stone-400"
+                          }`}
+                        >
+                          <span className="text-xs font-medium block leading-tight">
+                            {opt.label}
+                          </span>
+                          {subParts.length > 0 && (
+                            <span className="text-[10px] text-stone-500 block mt-0.5 leading-tight">
+                              {subParts.join(" · ")}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
 
               {/* Minimal Delivery Checker */}
@@ -906,6 +1092,40 @@ const ProductDetail: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Product Specifications Section */}
+        {productSpecs && productSpecs.rows.length > 0 && (
+          <div className="pt-10 border-t border-[#E8E2D8] mb-14">
+            <div className="mb-6">
+              <span className="text-[11px] font-semibold tracking-[0.2em] text-[#C86B4C] uppercase block mb-1">
+                Product Details
+              </span>
+              <h2 className="text-lg sm:text-xl font-poppins font-normal text-gray-900">
+                Product Specifications
+              </h2>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#E8E2D8]/80 overflow-hidden shadow-[0_2px_12px_rgba(0,0,0,0.02)]">
+              <div className="grid grid-cols-1 md:grid-cols-2">
+                {productSpecs.rows.map((spec, idx) => (
+                  <div
+                    key={spec.label}
+                    className={`flex items-start justify-between gap-4 px-5 py-3.5 border-b border-[#F0EAE1] ${
+                      idx % 2 === 0 ? "md:border-r md:border-[#F0EAE1]" : ""
+                    }`}
+                  >
+                    <span className="text-xs font-medium text-stone-500 shrink-0 w-2/5">
+                      {spec.label}
+                    </span>
+                    <span className="text-xs sm:text-[13px] font-normal text-stone-900 text-right flex-1">
+                      {spec.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Customer Reviews Section */}
         <div className="pt-10 border-t border-[#E8E2D8] mb-14">

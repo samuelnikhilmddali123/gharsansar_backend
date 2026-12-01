@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect } from "react";
 import axios from "axios";
 import mockServices from "../data/services.json";
+import { fixImageUrl } from "../utils/imageUrl";
 
 export interface Service {
   id: string;                  // backend id
@@ -26,19 +27,6 @@ interface ServiceContextType {
 const ServiceContext = createContext<ServiceContextType | undefined>(undefined);
 
 const API_BASE = import.meta.env.VITE_AWS_API_URL || "https://lx70r6zsef.execute-api.ap-south-1.amazonaws.com/prod/api";
-
-// ✅ Normalize image URL
-const fixImageUrl = (url: string | undefined) => {
-  if (!url) return "";
-  let fixed = url
-    .replace(/^https(?!:\/\/)/, "https://")
-    .replace(/\s/g, "%20")
-    .replace(/([^:]\/)\/+/g, "$1");
-  if (fixed.startsWith("http://backend.gharsansar.website") || fixed.startsWith("http://lx70r6zsef")) {
-    fixed = fixed.replace(/^http:/, "https:");
-  }
-  return fixed;
-};
 
 export const useServices = () => {
   const context = useContext(ServiceContext);

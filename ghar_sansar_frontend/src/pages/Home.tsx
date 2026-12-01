@@ -36,6 +36,7 @@ import { motion, AnimatePresence } from "framer-motion";
 
 import toast from "react-hot-toast";
 import { useProducts, Product } from "../context/ProductContext";
+import { openWhatsAppOrderUrl } from "../utils/whatsappOrder";
 import ProductCard from "../components/ProductCard";
 import ValuableClientsMarquee from "../components/ValuableClientsMarquee";
 
@@ -371,7 +372,7 @@ const Home: React.FC = () => {
       title: "Harshadeep Gold-Rim Planters",
       tagline: "Modern ribbed indoor & balcony planter",
       count: "80+ Designs",
-      image: "/products/Harshadeep pots/Modern ribbed planter with gold rim.webp",
+      image: "/products/harshdeep products/Modern ribbed planter with gold rim.webp",
       link: "/products?category=Harshdeep%20Planters",
       badge: "Gold Rim Pots",
     },
@@ -1171,12 +1172,17 @@ const Home: React.FC = () => {
               Special wholesale pricing on Sonu Cookware, Cello and handcrafted Kondapalli toys with custom gift packing.
             </p>
           </div>
-          <Link
-            to="/return-gifts"
-            className="bg-[#C86B4C] hover:bg-[#B35E42] text-white px-5 py-2.5 rounded-full text-xs font-semibold tracking-wider uppercase whitespace-nowrap transition-all shrink-0"
+          <button
+            type="button"
+            onClick={() =>
+              openWhatsAppOrderUrl(
+                "Hi, I'm interested in customized return gifts for an upcoming occasion. Could you please share your available designs, customization options, and pricing details?"
+              )
+            }
+            className="bg-[#C86B4C] hover:bg-[#B35E42] text-white px-5 py-2.5 rounded-full text-xs font-semibold tracking-wider uppercase whitespace-nowrap transition-all shrink-0 cursor-pointer"
           >
             Explore Return Gifts
-          </Link>
+          </button>
         </div>
       </div>
     </section>
@@ -1562,11 +1568,12 @@ const Home: React.FC = () => {
                     href="https://wa.me/917702835980?text=Hello%20Ghar%20Sansar!%20I%20would%20like%20to%20consult%20about%20interior%20services."
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-3 sm:px-4 rounded-full text-xs font-medium text-white bg-[#25D366] hover:bg-[#20ba5a] shadow-xs transition-colors cursor-pointer"
+                    className="w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-3 sm:px-4 rounded-full text-xs font-medium text-stone-100 bg-white/10 hover:bg-white/15 border border-white/15 backdrop-blur-xs transition-colors cursor-pointer"
                   >
-                    <MessageCircle className="w-3.5 h-3.5 fill-current shrink-0" />
-                    <span>WhatsApp</span>
-                    <span className="hidden sm:inline">&nbsp;Consultation</span>
+                    <MessageCircle className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                    <span>
+                      WhatsApp<span className="hidden sm:inline"> Consultation</span>
+                    </span>
                   </a>
 
                   <a

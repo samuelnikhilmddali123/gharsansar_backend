@@ -1,6 +1,8 @@
 // src/context/ProductContext.tsx
 import React, { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import axios from "axios";
+import { getMiltonOfficialTitle } from "../utils/miltonPdfSpecs";
+import { fixImageUrl } from "../utils/imageUrl";
 
 export interface Product {
   id: string;
@@ -44,32 +46,6 @@ export const useProducts = () => {
   const ctx = useContext(ProductContext);
   if (!ctx) throw new Error("useProducts must be used within ProductProvider");
   return ctx;
-};
-
-// Fix CloudFront / URL issues
-const fixImageUrl = (url: string) => {
-  if (!url) return "";
-  let fixed = url
-    .replace(/^https?:\/\/https?:\/\//, "https://")
-    .replace(/\s/g, "%20")
-    .replace(/([^:]\/)\/+/g, "$1");
-  
-  // Strip localhost / 127.0.0.1 / private IPs from image URLs so they load as relative paths through the current domain / tunnel proxy
-  fixed = fixed.replace(/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?/, "");
-
-  // Enforce HTTPS for known live backend domains to prevent Mixed Content errors
-  if (fixed.startsWith("http://backend.gharsansar.website") || fixed.startsWith("http://lx70r6zsef")) {
-    fixed = fixed.replace(/^http:/, "https:");
-  }
-
-  // Add crossorigin attribute support for CloudFront CDN
-  if (fixed.includes('cloudfront.net')) {
-    // Ensure proper protocol
-    if (!fixed.startsWith('http')) {
-      fixed = 'https:' + fixed;
-    }
-  }
-  return fixed;
 };
 
 export const ProductProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -146,11 +122,19 @@ export const ProductProvider: React.FC<{ children: ReactNode }> = ({ children })
             const currentDifference = Math.max(0, strikePrice - finalPrice);
             const isOnSale = hasCategoryDiscount || strikePrice > finalPrice;
 
+            const rawTitle = img.title || img.name || "Untitled Product";
+            const resolvedTitle = getMiltonOfficialTitle(imageUrl, rawTitle);
+            const rawDesc = img.description || "";
+            const resolvedDesc =
+              resolvedTitle !== rawTitle && rawDesc.includes(rawTitle)
+                ? rawDesc.replace(rawTitle, resolvedTitle)
+                : rawDesc;
+
             catProducts.push({
               id: img.id || `${category.name || category.category}-${sub.name}-${index}`,
-              title: img.title || img.name || "Untitled Product",
-              name: img.title || img.name || "Untitled Product",
-              description: img.description || "",
+              title: resolvedTitle,
+              name: resolvedTitle,
+              description: resolvedDesc,
               strikePrice: strikePrice,
               actualPrice: actualPrice,
               discountedPrice: discountedPrice,

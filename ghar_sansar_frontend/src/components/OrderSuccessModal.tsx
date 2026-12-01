@@ -2,20 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle2, MessageCircle, Package, X, ExternalLink, ArrowRight } from 'lucide-react';
 import { openWhatsAppOrderUrl } from '../utils/whatsappOrder';
-
-// Helper to normalize image paths matching Cart & Wishlist
-const fixImageUrl = (url?: string) => {
-  if (!url) return '';
-  let fixed = url
-    .replace(/^https?:\/\/https?:\/\//, 'https://')
-    .replace(/\s/g, '%20')
-    .replace(/([^:]\/)\/+/g, '$1');
-  fixed = fixed.replace(/^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?/, '');
-  if (fixed.startsWith('http://backend.gharsansar.website') || fixed.startsWith('http://lx70r6zsef')) {
-    fixed = fixed.replace(/^http:/, 'https:');
-  }
-  return fixed;
-};
+import { fixImageUrl } from '../utils/imageUrl';
 
 export interface OrderSuccessModalProps {
   isOpen: boolean;

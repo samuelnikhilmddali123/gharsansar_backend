@@ -3,19 +3,7 @@ import { motion } from "framer-motion";
 import { Check, Calendar, Phone, MessageSquare, Home, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useServices } from "../context/ServiceContext";
-
-// Normalize image URLs
-const fixImageUrl = (url: string | undefined) => {
-  if (!url) return "";
-  let fixed = url
-    .replace(/^https?:\/\/https?:\/\//, "https://")
-    .replace(/\s/g, "%20")
-    .replace(/([^:]\/)\/+/g, "$1");
-  if (fixed.startsWith("http://backend.gharsansar.website") || fixed.startsWith("http://lx70r6zsef")) {
-    fixed = fixed.replace(/^http:/, "https:");
-  }
-  return fixed;
-};
+import { fixImageUrl } from "../utils/imageUrl";
 
 const Services: React.FC = () => {
   const { services } = useServices();

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { fixImageUrl } from "../utils/imageUrl";
 
 // Global in-memory cache for processed transparent data URLs
 const transparentCache = new Map<string, string>();
@@ -195,7 +196,7 @@ function processTransparentImage(src: string): Promise<string | null> {
 }
 
 export const StudioImage: React.FC<StudioImageProps> = ({
-  src,
+  src: rawSrc,
   alt = "Product",
   className = "",
   loading = "lazy",
@@ -203,6 +204,7 @@ export const StudioImage: React.FC<StudioImageProps> = ({
   enableDropShadow = true,
   onLoad,
 }) => {
+  const src = fixImageUrl(rawSrc);
   const [displaySrc, setDisplaySrc] = useState<string>(() => {
     return transparentCache.get(src) || src;
   });
